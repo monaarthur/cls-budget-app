@@ -134,7 +134,7 @@ export function EditBudgetTemplateDialog({
       aria-labelledby="edit-budget-template-title"
       onClick={submitting ? undefined : onClose}
     >
-      <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-xl">
+      <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div onClick={(event) => event.stopPropagation()}>
           <div className="mb-4 flex items-start justify-between gap-3">
             <h2
@@ -242,7 +242,7 @@ export function EditBudgetTemplateDialog({
                       </button>
                     </div>
                   </div>
-                  <ul className="max-h-48 divide-y divide-[var(--border)] overflow-y-auto rounded-xl border border-[var(--border)]">
+                  <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)]">
                     {availableAccounts.map((account) => (
                       <li key={account.accountId}>
                         <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-black/[0.03]">
