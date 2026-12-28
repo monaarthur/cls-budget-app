@@ -4,11 +4,13 @@ import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { AddBudgetForm } from "@/features/budgets/components/AddBudgetForm";
 import { BudgetList } from "@/features/budgets/components/BudgetList";
+import { BudgetTemplateList } from "@/features/budgets/components/BudgetTemplateList";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 
 export function BudgetsView() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [listKey, setListKey] = useState(0);
+  const [templateListKey, setTemplateListKey] = useState(0);
 
   function handleBudgetChanged(name: string) {
     setSuccessMessage(`"${name}" was created.`);
@@ -19,7 +21,11 @@ export function BudgetsView() {
     <div className="space-y-8">
       <section>
         <SectionTitle title="Add budget" />
-        <AddBudgetForm onCreated={handleBudgetChanged} />
+        <AddBudgetForm
+          key={templateListKey}
+          onCreated={handleBudgetChanged}
+          onTemplateCreated={() => setTemplateListKey((key) => key + 1)}
+        />
       </section>
 
       {successMessage ? (
@@ -35,6 +41,10 @@ export function BudgetsView() {
           </button>
         </div>
       ) : null}
+
+      <BudgetTemplateList
+        onChanged={() => setTemplateListKey((key) => key + 1)}
+      />
 
       <BudgetList key={listKey} />
     </div>

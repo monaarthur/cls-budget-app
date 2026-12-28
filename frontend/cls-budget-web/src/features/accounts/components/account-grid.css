@@ -267,6 +267,11 @@
   min-height: 520px;
 }
 
+.budget-grid-viewport .ag-body-horizontal-scroll,
+.budget-grid-viewport .ag-sticky-horizontal-scroll {
+  display: none !important;
+}
+
 /* Pinned name column depth */
 .account-grid-viewport .ag-pinned-left-header,
 .account-grid-viewport .ag-pinned-left-cols-container {

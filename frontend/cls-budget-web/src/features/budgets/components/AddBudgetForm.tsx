@@ -16,11 +16,23 @@ import type { BudgetTemplateResponse } from "@/features/budgets/types/budgetTemp
 import { Card } from "@/components/ui/Card";
 import { ApiError } from "@/lib/api/client";
 
-export function AddBudgetForm({ onCreated }: { onCreated: (name: string) => void }) {
+const ADD_TEMPLATE_VALUE = "__add_template__";
+
+export function AddBudgetForm({
+  onCreated,
+  onTemplateCreated,
+}: {
+  onCreated: (name: string) => void;
+  onTemplateCreated?: () => void;
+}) {
   const router = useRouter();
   const defaults = getDefaultBudgetPeriod();
   const [templates, setTemplates] = useState<BudgetTemplateResponse[]>([]);
   const [templateId, setTemplateId] = useState<number | "">("");
+  const [addingTemplate, setAddingTemplate] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState("");
+  const [newTemplateDescription, setNewTemplateDescription] = useState("");
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [name, setName] = useState(defaults.name);
   const [startDate, setStartDate] = useState(toDateInputValue(defaults.startPeriod));
   const [endDate, setEndDate] = useState(toDateInputValue(defaults.endPeriod));
@@ -57,6 +69,61 @@ export function AddBudgetForm({ onCreated }: { onCreated: (name: string) => void
   function handleStartDateChange(value: string) {
     setStartDate(value);
     setName(nameFromStartDate(value));
+  }
+
+  function handleTemplateChange(value: string) {
+    if (value === ADD_TEMPLATE_VALUE) {
+      setAddingTemplate(true);
+      setNewTemplateName("");
+      setNewTemplateDescription("");
+      setError(null);
+      return;
+    }
+
+    setAddingTemplate(false);
+    setTemplateId(value ? Number(value) : "");
+  }
+
+  async function handleCreateTemplate() {
+    const trimmed = newTemplateName.trim();
+    if (!trimmed) {
+      setError("Enter a template name.");
+      return;
+    }
+
+    setSavingTemplate(true);
+    setError(null);
+    try {
+      const result = await budgetTemplatesApi.create({
+        name: trimmed,
+        description: newTemplateDescription.trim() || null,
+      });
+      const created = result.data;
+      if (!created) {
+        throw new Error("Template was not returned from the API.");
+      }
+
+      setTemplates((current) =>
+        [...current, created].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setTemplateId(created.budgetTemplateId);
+      setAddingTemplate(false);
+      setNewTemplateName("");
+      setNewTemplateDescription("");
+      onTemplateCreated?.();
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.errors.length > 0
+            ? err.errors.join(" ")
+            : err.message
+          : err instanceof Error
+            ? err.message
+            : "Failed to create budget template";
+      setError(message);
+    } finally {
+      setSavingTemplate(false);
+    }
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -121,12 +188,10 @@ export function AddBudgetForm({ onCreated }: { onCreated: (name: string) => void
         <label className="block">
           <span className="text-sm font-medium">Template</span>
           <select
-            required
-            disabled={loadingTemplates || submitting}
-            value={templateId}
-            onChange={(e) =>
-              setTemplateId(e.target.value ? Number(e.target.value) : "")
-            }
+            required={!addingTemplate}
+            disabled={loadingTemplates || submitting || savingTemplate}
+            value={addingTemplate ? ADD_TEMPLATE_VALUE : templateId}
+            onChange={(e) => handleTemplateChange(e.target.value)}
             className="mt-1 w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--link)] disabled:opacity-60"
           >
             {loadingTemplates ? (
@@ -140,13 +205,67 @@ export function AddBudgetForm({ onCreated }: { onCreated: (name: string) => void
                 </option>
               ))
             )}
+            <option value={ADD_TEMPLATE_VALUE}>+ New template…</option>
           </select>
-          {selectedTemplate?.description ? (
+          {selectedTemplate?.description && !addingTemplate ? (
             <span className="mt-1 block text-xs text-[var(--muted)]">
               {selectedTemplate.description}
             </span>
           ) : null}
         </label>
+
+        {addingTemplate ? (
+          <div className="space-y-3 rounded-xl border border-[var(--border)] p-3">
+            <label className="block">
+              <span className="text-sm font-medium">Template name</span>
+              <input
+                type="text"
+                required
+                value={newTemplateName}
+                onChange={(e) => setNewTemplateName(e.target.value)}
+                disabled={savingTemplate || submitting}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleCreateTemplate();
+                  }
+                }}
+                className="mt-1 w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--link)]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm font-medium">Description (optional)</span>
+              <input
+                type="text"
+                value={newTemplateDescription}
+                onChange={(e) => setNewTemplateDescription(e.target.value)}
+                disabled={savingTemplate || submitting}
+                className="mt-1 w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--link)]"
+              />
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCreateTemplate()}
+                disabled={savingTemplate || submitting || !newTemplateName.trim()}
+                className="rounded-full bg-[var(--link)] px-3 py-1.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingTemplate ? "Saving…" : "Save template"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingTemplate(false);
+                  setError(null);
+                }}
+                disabled={savingTemplate || submitting}
+                className="rounded-full border border-[var(--border)] px-3 py-1.5 text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <label className="block">
           <span className="text-sm font-medium">Name</span>
@@ -194,6 +313,8 @@ export function AddBudgetForm({ onCreated }: { onCreated: (name: string) => void
           disabled={
             submitting ||
             loadingTemplates ||
+            addingTemplate ||
+            savingTemplate ||
             templateId === "" ||
             templates.length === 0 ||
             !name.trim()

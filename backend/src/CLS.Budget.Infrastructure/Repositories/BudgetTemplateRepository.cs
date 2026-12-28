@@ -18,4 +18,29 @@ public sealed class BudgetTemplateRepository(BudgetDbContext dbContext) : IBudge
         dbContext.BudgetTemplates
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.BudgetTemplateId == budgetTemplateId, cancellationToken);
+
+    public async Task<BudgetTemplate> AddAsync(
+        BudgetTemplate template,
+        CancellationToken cancellationToken = default)
+    {
+        dbContext.BudgetTemplates.Add(template);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return template;
+    }
+
+    public async Task UpdateAsync(
+        BudgetTemplate template,
+        CancellationToken cancellationToken = default)
+    {
+        dbContext.BudgetTemplates.Update(template);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteAsync(
+        BudgetTemplate template,
+        CancellationToken cancellationToken = default)
+    {
+        dbContext.BudgetTemplates.Remove(template);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 }

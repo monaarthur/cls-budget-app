@@ -1,4 +1,5 @@
 export { BudgetList } from "@/features/budgets/components/BudgetList";
+export { BudgetTemplateList } from "@/features/budgets/components/BudgetTemplateList";
 export { BudgetsView } from "@/features/budgets/components/BudgetsView";
 export { AddBudgetForm } from "@/features/budgets/components/AddBudgetForm";
 export { BudgetRow } from "@/features/budgets/components/BudgetRow";

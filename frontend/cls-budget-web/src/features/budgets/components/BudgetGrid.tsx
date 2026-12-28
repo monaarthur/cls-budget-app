@@ -142,6 +142,7 @@ function autoSizeVisibleBudgetColumns(api: GridApi) {
   if (ids.length > 0) {
     api.autoSizeColumns(ids, false);
   }
+  api.sizeColumnsToFit();
 }
 
 const currencyFormatter = (params: ValueFormatterParams<BudgetGridRow>) => {
@@ -2417,11 +2418,12 @@ export function BudgetGrid({ budgetId }: { budgetId: number }) {
           </div>
         ) : null}
 
-        <div className="account-grid-viewport">
+        <div className="account-grid-viewport budget-grid-viewport">
           {gridMounted ? (
             <AgGridReact<BudgetGridRow>
               ref={gridRef}
               theme={accountGridTheme}
+              suppressHorizontalScroll={true}
               rowData={rowData}
               getRowId={(params) => String(params.data.budgetPaymentId)}
               pinnedBottomRowData={pinnedBottomRowData}

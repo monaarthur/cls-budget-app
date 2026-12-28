@@ -4,3 +4,9 @@ export interface BudgetTemplateResponse {
   description: string | null;
   accountIds: number[];
 }
+
+export interface CreateBudgetTemplateRequest {
+  name: string;
+  description?: string | null;
+  accountIds?: number[] | null;
+}
