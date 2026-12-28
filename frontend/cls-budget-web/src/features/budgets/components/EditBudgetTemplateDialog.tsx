@@ -32,8 +32,13 @@ export function EditBudgetTemplateDialog({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !submitting) onClose();
     }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [onClose, submitting]);
 
   useEffect(() => {
