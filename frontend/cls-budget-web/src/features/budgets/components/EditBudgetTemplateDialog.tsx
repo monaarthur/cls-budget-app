@@ -25,6 +25,9 @@ export function EditBudgetTemplateDialog({
   const [accounts, setAccounts] = useState<AccountResponse[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [pendingAddIds, setPendingAddIds] = useState<number[]>([]);
+  const [showAddAccounts, setShowAddAccounts] = useState(
+    template.accountIds.length === 0,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,14 +83,18 @@ export function EditBudgetTemplateDialog({
     );
   }
 
+  function idsWithPendingAdds(current: number[]) {
+    if (pendingAddIds.length === 0) return current;
+    const next = new Set(current);
+    for (const id of pendingAddIds) next.add(id);
+    return [...next];
+  }
+
   function handleAddSelected() {
     if (pendingAddIds.length === 0) return;
-    setAccountIds((current) => {
-      const next = new Set(current);
-      for (const id of pendingAddIds) next.add(id);
-      return [...next];
-    });
+    setAccountIds((current) => idsWithPendingAdds(current));
     setPendingAddIds([]);
+    setShowAddAccounts(false);
   }
 
   function handleRemoveAccount(accountId: number) {
@@ -108,7 +115,7 @@ export function EditBudgetTemplateDialog({
       const result = await budgetTemplatesApi.update(template.budgetTemplateId, {
         name: trimmed,
         description: description.trim() || null,
-        accountIds,
+        accountIds: idsWithPendingAdds(accountIds),
       });
       const updated = result.data;
       if (!updated) {
@@ -218,7 +225,21 @@ export function EditBudgetTemplateDialog({
 
               {!accountsLoaded ? (
                 <p className="text-sm text-[var(--muted)]">Loading accounts…</p>
-              ) : availableAccounts.length > 0 ? (
+              ) : availableAccounts.length === 0 ? (
+                <p className="text-sm text-[var(--muted)]">
+                  All accounts are already on this template.
+                </p>
+              ) : !showAddAccounts ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddAccounts(true)}
+                  disabled={submitting}
+                  className="inline-flex items-center gap-1 text-sm font-medium text-[var(--link)] hover:underline disabled:opacity-40"
+                >
+                  <Plus size={14} aria-hidden />
+                  Add more accounts
+                </button>
+              ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-[var(--muted)]">
@@ -285,10 +306,6 @@ export function EditBudgetTemplateDialog({
                     {pendingAddIds.length > 0 ? ` (${pendingAddIds.length})` : ""}
                   </button>
                 </div>
-              ) : (
-                <p className="text-sm text-[var(--muted)]">
-                  All accounts are already on this template.
-                </p>
               )}
             </div>
 

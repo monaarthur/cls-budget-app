@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.join(__dirname, "../public/account-logos");
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5123";
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:5123";
 const CREDIT_CARD_LOGO_RULES = require("../src/features/accounts/data/creditCardLogoDomains.json");
 
 const PLACEHOLDER_DOMAIN_PATTERN =

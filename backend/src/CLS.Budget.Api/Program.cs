@@ -11,6 +11,7 @@ using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 
@@ -183,6 +184,24 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+app.UseExceptionHandler(exceptionHandlerApp =>
+{
+    exceptionHandlerApp.Run(async context =>
+    {
+        var feature = context.Features.Get<IExceptionHandlerPathFeature>();
+        var isDevelopment = context.RequestServices
+            .GetRequiredService<IHostEnvironment>()
+            .IsDevelopment();
+        var exceptionMessage = feature?.Error.Message;
+        var message = isDevelopment && !string.IsNullOrWhiteSpace(exceptionMessage)
+            ? exceptionMessage
+            : "An unexpected error occurred.";
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(ApiResponse<object>.Fail(message));
+    });
+});
 
 if (app.Environment.IsDevelopment())
 {
