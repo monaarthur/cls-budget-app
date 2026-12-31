@@ -24,7 +24,10 @@ export function EditBudgetTemplateDialog({
   const [accountIds, setAccountIds] = useState<number[]>(template.accountIds);
   const [accounts, setAccounts] = useState<AccountResponse[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
-  const [addAccountId, setAddAccountId] = useState<number | "">("");
+  const [pendingAddIds, setPendingAddIds] = useState<number[]>([]);
+  const [showAddAccounts, setShowAddAccounts] = useState(
+    template.accountIds.length === 0,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,8 +35,13 @@ export function EditBudgetTemplateDialog({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !submitting) onClose();
     }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [onClose, submitting]);
 
   useEffect(() => {
@@ -61,14 +69,32 @@ export function EditBudgetTemplateDialog({
   );
 
   useEffect(() => {
-    setAddAccountId(availableAccounts[0]?.accountId ?? "");
+    const available = new Set(availableAccounts.map((account) => account.accountId));
+    setPendingAddIds((current) => current.filter((id) => available.has(id)));
   }, [availableAccounts]);
 
-  function handleAddAccount() {
-    if (addAccountId === "") return;
-    setAccountIds((current) =>
-      current.includes(addAccountId) ? current : [...current, addAccountId],
+  function togglePendingAdd(accountId: number, checked: boolean) {
+    setPendingAddIds((current) =>
+      checked
+        ? current.includes(accountId)
+          ? current
+          : [...current, accountId]
+        : current.filter((id) => id !== accountId),
     );
+  }
+
+  function idsWithPendingAdds(current: number[]) {
+    if (pendingAddIds.length === 0) return current;
+    const next = new Set(current);
+    for (const id of pendingAddIds) next.add(id);
+    return [...next];
+  }
+
+  function handleAddSelected() {
+    if (pendingAddIds.length === 0) return;
+    setAccountIds((current) => idsWithPendingAdds(current));
+    setPendingAddIds([]);
+    setShowAddAccounts(false);
   }
 
   function handleRemoveAccount(accountId: number) {
@@ -89,7 +115,7 @@ export function EditBudgetTemplateDialog({
       const result = await budgetTemplatesApi.update(template.budgetTemplateId, {
         name: trimmed,
         description: description.trim() || null,
-        accountIds,
+        accountIds: idsWithPendingAdds(accountIds),
       });
       const updated = result.data;
       if (!updated) {
@@ -120,7 +146,7 @@ export function EditBudgetTemplateDialog({
       aria-labelledby="edit-budget-template-title"
       onClick={submitting ? undefined : onClose}
     >
-      <Card className="w-full max-w-lg p-5 shadow-xl">
+      <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div onClick={(event) => event.stopPropagation()}>
           <div className="mb-4 flex items-start justify-between gap-3">
             <h2
@@ -168,7 +194,7 @@ export function EditBudgetTemplateDialog({
               <p className="mb-1.5 text-sm font-medium">Accounts</p>
               {accountIds.length === 0 ? (
                 <p className="mb-2 text-sm text-[var(--muted)]">
-                  Includes all accounts. Add one to limit this template.
+                  Includes all accounts. Check accounts below to limit this template.
                 </p>
               ) : (
                 <ul className="mb-2 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
@@ -199,40 +225,87 @@ export function EditBudgetTemplateDialog({
 
               {!accountsLoaded ? (
                 <p className="text-sm text-[var(--muted)]">Loading accounts…</p>
-              ) : availableAccounts.length > 0 ? (
-                <div className="flex gap-2">
-                  <select
-                    value={addAccountId}
-                    onChange={(event) =>
-                      setAddAccountId(
-                        event.target.value === ""
-                          ? ""
-                          : Number(event.target.value),
-                      )
-                    }
-                    disabled={submitting}
-                    className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"
-                  >
+              ) : availableAccounts.length === 0 ? (
+                <p className="text-sm text-[var(--muted)]">
+                  All accounts are already on this template.
+                </p>
+              ) : !showAddAccounts ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddAccounts(true)}
+                  disabled={submitting}
+                  className="inline-flex items-center gap-1 text-sm font-medium text-[var(--link)] hover:underline disabled:opacity-40"
+                >
+                  <Plus size={14} aria-hidden />
+                  Add more accounts
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-[var(--muted)]">
+                      {pendingAddIds.length} selected
+                    </p>
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingAddIds(
+                            availableAccounts.map((account) => account.accountId),
+                          )
+                        }
+                        disabled={submitting}
+                        className="text-xs font-medium text-[var(--link)] hover:underline disabled:opacity-40"
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingAddIds([])}
+                        disabled={submitting || pendingAddIds.length === 0}
+                        className="text-xs font-medium text-[var(--link)] hover:underline disabled:opacity-40"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)]">
                     {availableAccounts.map((account) => (
-                      <option key={account.accountId} value={account.accountId}>
-                        {account.name} · {getAccountCategoryName(account.accountCategoryId)}
-                      </option>
+                      <li key={account.accountId}>
+                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-black/[0.03]">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 shrink-0 accent-[var(--accent)]"
+                            checked={pendingAddIds.includes(account.accountId)}
+                            onChange={(event) =>
+                              togglePendingAdd(
+                                account.accountId,
+                                event.target.checked,
+                              )
+                            }
+                            disabled={submitting}
+                          />
+                          <span className="min-w-0 truncate">
+                            {account.name}
+                            <span className="text-[var(--muted)]">
+                              {" "}
+                              · {getAccountCategoryName(account.accountCategoryId)}
+                            </span>
+                          </span>
+                        </label>
+                      </li>
                     ))}
-                  </select>
+                  </ul>
                   <button
                     type="button"
-                    onClick={handleAddAccount}
-                    disabled={submitting || addAccountId === ""}
+                    onClick={handleAddSelected}
+                    disabled={submitting || pendingAddIds.length === 0}
                     className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-2 text-sm font-medium disabled:opacity-40"
                   >
                     <Plus size={14} aria-hidden />
                     Add
+                    {pendingAddIds.length > 0 ? ` (${pendingAddIds.length})` : ""}
                   </button>
                 </div>
-              ) : (
-                <p className="text-sm text-[var(--muted)]">
-                  All accounts are already on this template.
-                </p>
               )}
             </div>
 

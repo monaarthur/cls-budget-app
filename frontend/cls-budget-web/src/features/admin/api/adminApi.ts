@@ -13,7 +13,7 @@ function getBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
   if (configured) return configured;
   if (typeof window !== "undefined") return "";
-  return "http://localhost:5123";
+  return "http://127.0.0.1:5123";
 }
 
 async function adminRequest<T>(

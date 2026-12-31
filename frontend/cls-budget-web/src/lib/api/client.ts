@@ -34,7 +34,7 @@ function getBaseUrl(): string {
     return configured;
   }
 
-  return "http://localhost:5123";
+  return "http://127.0.0.1:5123";
 }
 
 const API_UNAVAILABLE_MESSAGE =
@@ -135,7 +135,12 @@ async function request<T>(
   try {
     body = JSON.parse(text) as ApiResponse<T>;
   } catch {
-    throw new ApiError(res.status, "Invalid API response");
+    throw new ApiError(
+      res.status,
+      res.headers.get("content-type")?.includes("json")
+        ? "Invalid API response"
+        : API_UNAVAILABLE_MESSAGE,
+    );
   }
 
   if (!res.ok) {
@@ -212,7 +217,12 @@ export async function apiUploadFile<T>(path: string, file: File) {
   try {
     body = JSON.parse(text) as ApiResponse<T>;
   } catch {
-    throw new ApiError(res.status, "Invalid API response");
+    throw new ApiError(
+      res.status,
+      res.headers.get("content-type")?.includes("json")
+        ? "Invalid API response"
+        : API_UNAVAILABLE_MESSAGE,
+    );
   }
 
   if (!res.ok || body.success === false) {

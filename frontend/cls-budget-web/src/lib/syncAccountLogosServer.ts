@@ -54,7 +54,7 @@ async function downloadLogoForDomain(domain: string) {
 
 async function loadCreditCardAccounts(): Promise<AccountResponse[]> {
   const apiBase =
-    process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5123";
+    process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:5123";
   const response = await fetch(`${apiBase}/api/v1/accounts`, {
     cache: "no-store",
   });
