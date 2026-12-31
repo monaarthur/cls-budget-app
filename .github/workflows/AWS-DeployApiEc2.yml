@@ -1,0 +1,126 @@
+name: AWS Deploy API to EC2
+
+# Ships the ASP.NET API to the existing EC2 Docker host.
+# Does not write cls-budget-api.env (keeps JWT / RDS / admin keys).
+#
+# IAM on github-actions-react-deploy-role (one-time in AWS):
+#   s3:PutObject, s3:GetObject, s3:DeleteObject on
+#     arn:aws:s3:::cls-budget-app-prod/_api-deploy/*
+#   ssm:SendCommand, ssm:GetCommandInvocation
+#   resources: instance i-0f6d870899134b56c and document AWS-RunShellScript
+#
+# EC2 + RDS must be running (scripts/start-prod.ps1). Do not run
+# "Deploy API to Azure" for this stack.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/AWS-DeployApiEc2.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  DOTNET_VERSION: "9.0.x"
+  AWS_REGION: us-east-1
+  S3_BUCKET: cls-budget-app-prod
+  S3_KEY: _api-deploy/cls-budget-api.zip
+  EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID || 'i-0f6d870899134b56c' }}
+  HEALTH_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL || 'https://d12onqucnncuke.cloudfront.net' }}/api/v1/budget-templates
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Publish API
+        run: |
+          dotnet publish backend/src/CLS.Budget.Api/CLS.Budget.Api.csproj \
+            --configuration Release \
+            --output ./publish
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::955598401326:role/github-actions-react-deploy-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload publish zip to S3
+        run: |
+          set -euo pipefail
+          (cd publish && zip -r ../cls-budget-api.zip .)
+          aws s3 cp cls-budget-api.zip "s3://${S3_BUCKET}/${S3_KEY}" --region "${AWS_REGION}"
+
+      - name: Deploy on EC2 via SSM
+        run: |
+          set -euo pipefail
+          PRESIGN=$(aws s3 presign "s3://${S3_BUCKET}/${S3_KEY}" --expires-in 600 --region "${AWS_REGION}")
+          echo "::add-mask::${PRESIGN}"
+          export PRESIGN
+          python3 <<'PY'
+          import json, os, pathlib
+          presign = os.environ["PRESIGN"]
+          commands = [
+              "set -e",
+              "test -f /opt/cls-budget-api/cls-budget-api.env",
+              "cp -a /opt/cls-budget-api/cls-budget-api.env /tmp/cls-budget-api.env.bak",
+              "curl -fsSL -o /tmp/cls-budget-api.zip %s" % json.dumps(presign),
+              "rm -rf /tmp/cls-budget-api-unpack",
+              "mkdir -p /tmp/cls-budget-api-unpack",
+              "unzip -o /tmp/cls-budget-api.zip -d /tmp/cls-budget-api-unpack || true",
+              "test -f /tmp/cls-budget-api-unpack/CLS.Budget.Api.dll",
+              "cp -a /tmp/cls-budget-api-unpack/. /opt/cls-budget-api/",
+              "cp /tmp/cls-budget-api.env.bak /opt/cls-budget-api/cls-budget-api.env",
+              "docker restart cls-budget-api",
+              "rm -f /tmp/cls-budget-api.zip",
+              "echo restart-ok",
+          ]
+          pathlib.Path("ssm-params.json").write_text(json.dumps({"commands": commands}))
+          PY
+          CMD_ID=$(aws ssm send-command \
+            --instance-ids "${EC2_INSTANCE_ID}" \
+            --document-name AWS-RunShellScript \
+            --parameters file://ssm-params.json \
+            --comment "CLS Budget API deploy" \
+            --timeout-seconds 300 \
+            --region "${AWS_REGION}" \
+            --query Command.CommandId \
+            --output text)
+          echo "SSM command ${CMD_ID}"
+          if ! aws ssm wait command-executed \
+            --command-id "${CMD_ID}" \
+            --instance-id "${EC2_INSTANCE_ID}" \
+            --region "${AWS_REGION}"; then
+            aws ssm get-command-invocation \
+              --command-id "${CMD_ID}" \
+              --instance-id "${EC2_INSTANCE_ID}" \
+              --region "${AWS_REGION}" \
+              --query "{Status:Status,Stdout:StandardOutputContent,Stderr:StandardErrorContent}" \
+              --output json
+            echo "::error::SSM deploy failed. Is EC2 running and does github-actions-react-deploy-role allow ssm:SendCommand?"
+            exit 1
+          fi
+
+      - name: Delete deploy zip
+        if: always()
+        run: aws s3 rm "s3://${S3_BUCKET}/${S3_KEY}" --region "${AWS_REGION}"
+
+      - name: Health check
+        run: |
+          set -euo pipefail
+          sleep 8
+          code=$(curl -sS -o /tmp/api-health.json -w "%{http_code}" --max-time 30 "${HEALTH_URL}")
+          echo "HTTP ${code}"
+          head -c 200 /tmp/api-health.json; echo
+          test "${code}" = "200"

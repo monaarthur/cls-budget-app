@@ -238,9 +238,13 @@ Redeploy the S3 workflow. Ensure `Cors__AllowedOrigins__0` on EC2 matches your C
 
 ### Redeploy after code changes
 
+**GitHub (preferred):** Actions → **AWS Deploy API to EC2** → Run workflow. See [cost/README.md — Deploy via GitHub](cost/README.md#deploy-via-github).
+
 ```powershell
 .\scripts\deploy-api-ec2.ps1 -Ec2PublicIp <PUBLIC_IP> -Password 'YOUR_RDS_PASSWORD'
 ```
+
+`deploy-api-ec2.ps1` mints new JWT keys unless you pass `-JwtSigningKey` and `-AdminApiKey`. The GitHub job does not rotate keys.
 
 ---
 
@@ -272,11 +276,11 @@ Add your Vercel URL to Azure `Cors__AllowedOrigins__0` (see step 3). Restart the
 
 ## 4b. AWS S3 + CloudFront (frontend alternative)
 
-Deploy the static Next.js export via GitHub Actions:
+**GitHub Actions (preferred):** click-by-click steps are in **[cost/README.md — Deploy via GitHub](cost/README.md#deploy-via-github)**.
 
 - Workflow: [`.github/workflows/AWS-DeployReactAppS3.yml`](../.github/workflows/AWS-DeployReactAppS3.yml)
 - Bucket: `cls-budget-app-prod` (us-east-1)
-- Trigger: push to `main` (frontend paths) or **Actions → AWS Deploy React to S3 → Run workflow**
+- Trigger: **Actions → AWS Deploy React to S3 → Run workflow**, or push to `main` (frontend paths)
 
 **GitHub secrets:**
 

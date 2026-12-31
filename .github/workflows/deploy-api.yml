@@ -1,11 +1,8 @@
 name: Deploy API to Azure
 
+# AWS production uses AWS-DeployApiEc2.yml. Keep this Azure job manual-only
+# so a backend push does not deploy two hosts.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - ".github/workflows/deploy-api.yml"
   workflow_dispatch:
 
 env:
